@@ -1,0 +1,23 @@
+\ProvidesPackage{\@currpath postcard-common}
+\RequirePackage{luatexja-fontspec,graphicx,eso-pic}
+\setmainjfont[Scale=1,AltFont={{Range={"2000-"FFFF},Font=HaranoAjiMincho-Regular.otf}}]
+  {FandolSong-Regular.otf}
+\tracinglostchars=3
+\newcommand{\PostcardBreak}{\space}
+
+\ExplSyntaxOn
+% この1枚の出力中だけ、用紙寸法とページスタイルを切り替える。
+\cs_new_protected:Npn \postcard_page:nnn #1#2#3
+  {
+    \clearpage
+    \group_begin:
+      \setlength{\paperwidth}{#1}
+      \setlength{\paperheight}{#2}
+      \pagewidth=\paperwidth\relax
+      \pageheight=\paperheight\relax
+      \thispagestyle{empty}
+      \AddToShipoutPictureFG*{\AtPageUpperLeft{#3}}
+      \null\clearpage
+    \group_end:
+  }
+\ExplSyntaxOff

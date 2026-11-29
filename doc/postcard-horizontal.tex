@@ -1,0 +1,11 @@
+% !TeX program = lualatex
+\documentclass{article}
+\usepackage{../postcard-horizontal}
+
+\postcardsender[logo-example.png]{1919810}{東京都千代田区千代田1-1}{114棟514号室}{田所　浩二}
+
+\begin{document}
+\AddToShipoutPictureBG*{\AtPageLowerLeft{%
+  \includegraphics[width=\paperwidth,height=\paperheight]{../scan.png}}}
+\postcardhorizontal{1919810}{東京都千代田区千代田1-1}{114棟514号室}{田所}{浩二}{様}
+\end{document}

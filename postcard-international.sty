@@ -1,0 +1,188 @@
+\ProvidesPackage{\@currpath postcard-international}
+% 日本から海外宛ての年賀はがき。宛先の国名は \postcardcountry{国名} で指定する。
+% \postcardfrom[画像ファイル][幅,高さ]{氏名\\住所}（画像・寸法は省略可、単位は mm）。
+% \postcardinternational{氏}{名}{敬称}{郵便番号}{住所1}{住所2} で1枚を出力。
+\RequirePackage{\@currpath postcard-common}
+\RequirePackage{\@currpath postcard-image}
+\RequirePackage{adjustbox,xcolor}
+\definecolor{destinationRed}{HTML}{BB2033}
+% 航空郵便ラベルの背景色。試し刷りに合わせて6桁のRGB値を調整する。
+\definecolor{airmailBlue}{HTML}{6FC7EB}
+
+\ExplSyntaxOn
+% 欧文の見出しだけを太字にし、和文は本文と同じ書体を使う。
+\cs_new_protected:Npn \intcard_bold_latin: { \sffamily\romanseries{\bfdefault}\selectfont }
+\tl_new:N \g_intcard_from_text_tl
+\tl_new:N \g_intcard_from_image_tl
+\tl_new:N \g_intcard_from_image_box_tl
+\NewDocumentCommand \postcardfrom { O{} O{} m }
+  {
+    \tl_gset:Nn \g_intcard_from_text_tl {#3}
+    \tl_gset:Nn \g_intcard_from_image_tl {#1}
+    \tl_gset:Nn \g_intcard_from_image_box_tl {#2}
+  }
+\tl_new:N \g_intcard_country_tl
+\NewDocumentCommand \postcardcountry { m }
+  { \tl_gset:Nn \g_intcard_country_tl {#1} }
+
+% 横置きの scan.png で、用紙の左端からお年玉くじの赤い地紋まで約 4.4 mm。
+\dim_const:Nn \c_intcard_edge_margin_dim {4.4mm}
+\dim_const:Nn \c_intcard_from_left_dim {31mm}
+% 料額印面の左端は「NIPPON」の文字を含む。隣の年賀表示は含めない。
+\dim_const:Nn \c_intcard_stamp_left_dim {116.2mm}
+\dim_const:Nn \c_intcard_logo_gap_dim {1.5mm}
+\box_new:N \l_intcard_heading_box
+\box_new:N \l_intcard_from_text_box
+\box_new:N \l_intcard_recipient_box
+\box_new:N \l_intcard_airmail_box
+\dim_new:N \l_intcard_from_height_dim
+
+\cs_new_protected:Npn \intcard_airmail:
+  {
+    \group_begin:
+      \setlength{\fboxsep}{0pt}
+      \colorbox{airmailBlue}
+        {
+          \color{white}\intcard_bold_latin:
+          \vbox_to_ht:nn {11.1mm}
+            {
+              \offinterlineskip \vfil
+              \hbox_to_wd:nn {30mm}
+                {
+                  \hfil
+                  {\fontsize{6.7bp}{7bp}\selectfont BY~AIR~MAIL}
+                  \kern 1mm
+                  {\normalfont\gtfamily\fontsize{8.5bp}{9bp}\selectfont 航空}
+                  \hfil
+                }
+              \kern .65mm
+              \hbox_to_wd:nn {30mm}
+                {\hfil\resizebox{23.5mm}{!}{\slshape PAR~AVION}\hfil}
+              \vfil
+            }
+        }
+    \group_end:
+  }
+
+\cs_new_protected:Npn \intcard_from:
+  {
+    % 本文を先に組み、本文だけで欄の高さを超える場合に限って縮小する。
+    \hbox_set:Nn \l_intcard_from_text_box
+      {\adjustbox{max~totalheight=\l_intcard_from_height_dim}
+        {\vbox
+           {
+             \offinterlineskip
+             \hbox{\intcard_bold_latin:\fontsize{9bp}{11bp}\selectfont FROM}
+             \kern 1mm
+             \hbox{\adjustbox{max~width=55mm}
+               {\fontsize{10bp}{12bp}\selectfont
+                \cs_set:Npn \PostcardBreak {\\}
+                \begin{tabular}{@{}l@{}}
+                  \tl_if_empty:NF \g_intcard_from_text_tl {\g_intcard_from_text_tl \\}
+                  JAPAN
+                \end{tabular}}}
+           }}}
+    \vbox
+      {
+        \offinterlineskip
+        \box_use:N \l_intcard_from_text_box
+        \tl_if_empty:NF \g_intcard_from_image_tl
+          {
+            \kern \c_intcard_logo_gap_dim
+            \hbox{\postcard_image_fit:nnNN
+              {\c_intcard_stamp_left_dim - \c_intcard_from_left_dim - 3mm}
+              {\l_intcard_from_height_dim - \box_ht_plus_dp:N \l_intcard_from_text_box
+                                          - \c_intcard_logo_gap_dim}
+              \g_intcard_from_image_tl \g_intcard_from_image_box_tl}
+          }
+      }
+  }
+
+% 半角英数字は32字ごとに折り返し可能。幅の広い英字も欄内に収める。
+\cs_new_protected:Npn \intcard_word:n #1
+  {
+    \adjustbox{max~width=\linewidth}{#1}
+    \int_compare:nNnT {\tl_count:n {#1}} = {32} {\allowbreak}
+  }
+\tl_new:N \l_intcard_address_tl
+\cs_new_protected:Npn \intcard_address:n #1
+  {
+    \tl_if_blank:nF {#1}
+      {
+        \tl_set:Nn \l_intcard_address_tl {#1}
+        \regex_replace_all:nnN {([A-Za-z0-9]{1,32})}
+          {\c{intcard_word:n}\cB\{\1\cE\}} \l_intcard_address_tl
+        \noindent \l_intcard_address_tl \par
+      }
+  }
+
+\cs_new_protected:Npn \intcard_recipient:nnnnnn #1#2#3#4#5#6
+  {
+    \vbox
+      {
+        \hbox{\color{destinationRed}
+          \vbox{\hbox{\adjustbox{max~width=64mm}
+                   {\intcard_bold_latin:\fontsize{19bp}{22bp}\selectfont
+                    To\tl_if_empty:NF \g_intcard_country_tl {~\g_intcard_country_tl}}}
+                \kern .55mm \hrule height .38mm}}
+        \tl_if_blank:nF {#1#2#3#4#5#6}
+          {
+            \vskip 2.7mm
+            \hbox{\adjustbox{max~totalheight=36mm}
+              {\vbox
+                {
+                  \hsize=64mm \linewidth=\hsize \parindent=0pt \parskip=0pt
+                  \raggedright
+                  \tl_if_blank:nF {#1#2#3}
+                    {
+                      \hbox{\adjustbox{max~width=\hsize}
+                        {\fontsize{15bp}{18bp}\selectfont #1#2
+                         \tl_if_blank:nF {#3}{\hspace{.3em}#3}}}
+                      \tl_if_blank:nF {#4#5#6}{\vskip 1.4mm}
+                    }
+                  \tl_if_blank:nF {#4}
+                    {
+                      \hbox{\sffamily\fontsize{12bp}{14bp}\selectfont #4}
+                      \tl_if_blank:nF {#5#6}{\vskip 1mm}
+                    }
+                  \fontsize{11.2bp}{14.5bp}\selectfont
+                  \intcard_address:n {#5}
+                  \intcard_address:n {#6}
+                }}}
+          }
+      }
+  }
+
+\NewDocumentCommand \postcardinternational { m m m m m m }
+  {
+    \postcard_page:nnn {148mm}{100mm}
+      {
+        \cs_set:Npn \PostcardBreak {\unskip\newline\ignorespaces}
+        \setlength{\unitlength}{1mm}
+        \hbox_set_to_wd:Nnn \l_intcard_heading_box {\paperwidth}
+          {\hfil \color{destinationRed}\intcard_bold_latin:
+           \fontsize{13bp}{15bp}\selectfont POSTCARD\hfil}
+        \hbox_set:Nn \l_intcard_airmail_box {\intcard_airmail:}
+        \hbox_set:Nn \l_intcard_recipient_box
+          {\intcard_recipient:nnnnnn {#1}{#2}{#3}{#4}{#5}{#6}}
+        % 見出しの下から、宛先欄または航空ラベルの高い方の上端まで 2 mm 空ける。
+        \dim_set:Nn \l_intcard_from_height_dim
+          {\paperheight - 2\c_intcard_edge_margin_dim - \box_ht_plus_dp:N \l_intcard_heading_box
+           - \dim_max:nn {\box_ht_plus_dp:N \l_intcard_recipient_box}
+                         {\box_ht_plus_dp:N \l_intcard_airmail_box} - 2mm}
+        % 見出しの直下に、行間を空けずに差出人欄を続ける。
+        \put(0,-\c_intcard_edge_margin_dim){\makebox(0,0)[lt]{\vbox
+          {
+            \offinterlineskip
+            \box_use:N \l_intcard_heading_box
+            \hbox{\kern \c_intcard_from_left_dim \intcard_from:}
+          }}}
+        % ラベルと宛先欄の下端をそろえ、宛先の行が増えると上に伸びるようにする。
+        \put(0,\dim_eval:n {\c_intcard_edge_margin_dim - \paperheight})
+          {
+            \put(27,0){\makebox(0,0)[lb]{\box_use:N \l_intcard_airmail_box}}
+            \put(60,0){\makebox(0,0)[lb]{\box_use:N \l_intcard_recipient_box}}
+          }
+      }
+  }
+\ExplSyntaxOff

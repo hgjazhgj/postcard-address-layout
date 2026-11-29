@@ -1,0 +1,9 @@
+/address.csv
+/sender.txt
+
+# PowerShell が生成する TeX ファイルと印刷用 PDF
+postcard-*-print.*
+*.pdf
+
+# LuaLaTeX のコンパイルと出力ファイルのバックアップに使う一時ディレクトリ
+/postcard-*-print-build-*/

@@ -1,0 +1,45 @@
+\ProvidesPackage{\@currpath postcard-domestic}
+\RequirePackage{\@currpath postcard-common}
+
+% 国内用の縦書きと横書きで、印刷位置と差出人を共有する。
+\newlength{\postcardOffsetX}
+\newlength{\postcardOffsetY}
+
+\ExplSyntaxOn
+\tl_new:N \g_pc_sender_zip_tl
+\tl_new:N \g_pc_sender_addr_tl
+\tl_new:N \g_pc_sender_extra_tl
+\tl_new:N \g_pc_sender_name_tl
+\tl_new:N \g_pc_sender_image_tl
+\tl_new:N \g_pc_sender_image_box_tl
+\NewDocumentCommand \postcardsender { O{} O{} m m m m }
+  {
+    \tl_gset:Nn \g_pc_sender_image_tl     {#1}
+    \tl_gset:Nn \g_pc_sender_image_box_tl {#2}
+    \tl_gset:Nn \g_pc_sender_zip_tl       {#3}
+    \tl_gset:Nn \g_pc_sender_addr_tl      {#4}
+    \tl_gset:Nn \g_pc_sender_extra_tl     {#5}
+    \tl_gset:Nn \g_pc_sender_name_tl      {#6}
+  }
+
+% scan.png を 100 × 148 mm に合わせて測った各枠の中心（左上原点、単位 mm）。
+\clist_const:Nn \c_pc_recipient_x_clist {46.73,53.90,61.07,68.59,75.45,82.35,89.20}
+\clist_const:Nn \c_pc_sender_x_clist    {6.90,10.96,15.00,20.03,24.10,28.15,32.20}
+\cs_new_protected:Npn \pc_zip:Nnnn #1#2#3#4
+  {
+    \tl_if_blank:nF {#4}
+      {
+        \int_step_inline:nn {7}
+          {
+            \put(\clist_item:Nn #1 {##1},-#2)
+              {\makebox(0,0){\sffamily\fontsize{#3bp}{#3bp}\selectfont
+                  \tl_item:nn {#4}{##1}}}
+          }
+      }
+  }
+\cs_generate_variant:Nn \pc_zip:Nnnn {NnnV}
+\cs_new_protected:Npn \pc_recipient_zip:n #1
+  { \pc_zip:Nnnn \c_pc_recipient_x_clist {14.94}{20}{#1} }
+\cs_new_protected:Npn \pc_sender_zip:
+  { \pc_zip:NnnV \c_pc_sender_x_clist {126.09}{11.5}\g_pc_sender_zip_tl }
+\ExplSyntaxOff

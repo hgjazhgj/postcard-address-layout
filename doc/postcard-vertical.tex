@@ -1,0 +1,11 @@
+% !TeX program = lualatex
+\documentclass{article}
+\usepackage{../postcard-vertical}
+
+\postcardsender{1919810}{東京都千代田区千代田1-1}{114棟514号室}{田所　浩二}
+
+\begin{document}
+\AddToShipoutPictureBG*{\AtPageLowerLeft{%
+  \includegraphics[width=\paperwidth,height=\paperheight]{../scan.png}}}
+\postcardvertical{1919810}{東京都千代田区千代田1-1}{114棟514号室}{田所}{浩二}{様}
+\end{document}

@@ -1,0 +1,169 @@
+\ProvidesPackage{\@currpath postcard-vertical}
+% LuaLaTeX / UTF-8。プリアンブルで \usepackage{postcard-vertical} を読み込む。
+% \postcardvertical[任意項目]{郵便番号}{住所1}{住所2}{氏}{名}{敬称}
+% 例：\postcardvertical{1919810}{東京都千代田区千代田1-1}{114棟514号室}{田所}{浩二}{様}
+% \PostcardBreak{} で改行する。1 回の呼び出しで縦向きのはがき（100 × 148 mm）を 1 枚出力する。
+\RequirePackage{\@currpath postcard-domestic}
+\RequirePackage{lltjext,graphicx}
+
+\ExplSyntaxOn
+\keys_define:nn { postcard }
+  {
+    company    .tl_set:N = \l_pc_company_tl,
+    department .tl_set:N = \l_pc_department_tl,
+    title      .tl_set:N = \l_pc_title_tl,
+    givenII    .tl_set:N = \l_pc_second_given_tl,
+    honorII    .tl_set:N = \l_pc_second_honor_tl
+  }
+
+\box_new:N \l_pc_line_box
+\box_new:N \l_pc_block_box
+\seq_new:N \l_pc_columns_seq
+\tl_new:N \l_pc_inline_text_tl
+
+% 縦中横はその欄の文字サイズで中央に組む。\rensuji* は長い文字列のはみ出しを許し、列間を保つ。
+\cs_new_protected:Npn \pc_inline_run:n #1
+  {\rensuji*{\vphantom{国}#1}}
+\cs_new_protected:Npn \pc_inline_text:n #1
+  {
+    \tl_set:Nn \l_pc_inline_text_tl {#1}
+    \regex_replace_all:nnN {([A-Za-z0-9]+)}
+      {\c{pc_inline_run:n}\cB\{\1\cE\}} \l_pc_inline_text_tl
+    \l_pc_inline_text_tl
+  }
+
+% \tate で組んだ 1 列を横組みのボックスに収めて紙面上の寸法を測り、高さが足りない場合は縦横比を保って縮小する。
+% 引数は順に、使用できる高さ、文字サイズ（bp）、上揃え（t）または下揃え（b）、組版する文字列。
+\cs_new_protected:Npn \pc_column:nnnn #1#2#3#4
+  {
+    \hbox_set:Nn \l_pc_line_box
+      {\hbox{\tate\fontsize{#2bp}{#2bp}\selectfont
+         \rensujiskip=0pt\relax \pc_inline_text:n {#4}}}
+    \vbox to #1
+      {
+        \offinterlineskip
+        \str_if_eq:nnT {#3}{b}{\vfil}
+        \hbox
+          {
+            \dim_compare:nNnTF
+              {\box_ht:N \l_pc_line_box + \box_dp:N \l_pc_line_box} > {#1}
+              {\resizebox*{!}{#1}{\box_use:N \l_pc_line_box}}
+              {\box_use:N \l_pc_line_box}
+          }
+        \str_if_eq:nnT {#3}{t}{\vfil}
+        \kern 0pt
+      }
+  }
+\cs_generate_variant:Nn \pc_column:nnnn {nnnV}
+
+% 複数列の文字が隣の欄にかからないよう、全体の幅を制限する。
+\cs_new_protected:Npn \pc_fit_width:nn #1#2
+  {
+    \hbox_set:Nn \l_pc_block_box {#2}
+    \dim_compare:nNnTF {\box_wd:N \l_pc_block_box} > {#1}
+      {\resizebox{#1}{!}{\box_use:N \l_pc_block_box}}
+      {\box_use:N \l_pc_block_box}
+  }
+
+% 紙面上で右から左へ読めるよう、列を横に並べる前に順序を反転する。
+\cs_new_protected:Npn \pc_columns:nnnn #1#2#3#4
+  {
+    \seq_set_split:Nnn \l_pc_columns_seq {\PostcardBreak} {#4}
+    \seq_reverse:N \l_pc_columns_seq
+    \seq_map_indexed_inline:Nn \l_pc_columns_seq
+      {
+        \int_compare:nNnT {##1} > {1} {\kern .38\dimexpr #2bp\relax}
+        \pc_column:nnnn {#1}{#2}{#3}{##2}
+      }
+  }
+\cs_generate_variant:Nn \pc_columns:nnnn {nnnV}
+% 住所は上揃え、建物名と部屋番号は下揃えにする。列数と列間を考慮して文字サイズを決め、縮小時も揃え位置を保つ。
+\fp_new:N \l_pc_address_em_fp
+\fp_new:N \l_pc_address_size_fp
+\tl_new:N \l_pc_address_text_tl
+% 宛先と差出人の住所には全角ハイフン（U+FF0D）を使う。
+\cs_new_protected:Npn \pc_address_columns:nnn #1#2#3
+  {
+    \tl_set:Nn \l_pc_address_text_tl {#3}
+    \tl_replace_all:Nnn \l_pc_address_text_tl {-}{－}
+    \pc_columns:nnnV {#1}{\fp_use:N \l_pc_address_size_fp}{#2}\l_pc_address_text_tl
+  }
+\cs_new_protected:Npn \pc_address:nnnnn #1#2#3#4#5
+  {
+    \seq_set_split:Nnn \l_pc_columns_seq {\PostcardBreak} {#4}
+    \fp_set:Nn \l_pc_address_em_fp {1.38 * \seq_count:N \l_pc_columns_seq - .38}
+    \tl_if_blank:nF {#5}
+      {
+        \seq_set_split:Nnn \l_pc_columns_seq {\PostcardBreak} {#5}
+        \fp_add:Nn \l_pc_address_em_fp {1.38 * \seq_count:N \l_pc_columns_seq + .17}
+      }
+    \fp_set:Nn \l_pc_address_size_fp
+      {min(#3, \dim_ratio:nn {#1}{1bp} / \l_pc_address_em_fp)}
+    \pc_fit_width:nn {#1}
+      {
+        \tl_if_blank:nF {#5}
+          {
+            \pc_address_columns:nnn {#2}{b}{#5}
+            \kern .55\dimexpr \fp_use:N \l_pc_address_size_fp bp\relax
+          }
+        \pc_address_columns:nnn {#2}{t}{#4}
+      }
+  }
+\cs_generate_variant:Nn \pc_address:nnnnn {nnnVV}
+
+% 姓・名・敬称の書き出し位置をそれぞれ定める。連名では姓を共通とし、2 人の名と敬称の高さをそれぞれ揃える。
+\cs_new_protected:Npn \pc_name:nnn #1#2#3
+  {
+    \vbox
+      {
+        \offinterlineskip
+        \hbox to 9mm{\hss\pc_column:nnnn {32mm}{24}{t}{#1}\hss}
+        \hbox to 9mm{\hss\pc_column:nnnn {34mm}{24}{t}{#2}\hss}
+        \hbox to 9mm{\hss\pc_column:nnnn {13.5mm}{24}{t}{#3}\hss}
+      }
+  }
+\cs_generate_variant:Nn \pc_name:nnn {nVV}
+% 会社名・部署・役職はそれぞれ所定の欄に配置する。空欄があっても他の欄の位置は変わらない。
+\cs_new_protected:Npn \pc_label:nnnN #1#2#3#4
+  {
+    \tl_if_empty:NF #4
+      {
+        \makebox(0,0)[t]
+          {\pc_fit_width:nn {#1}{\pc_columns:nnnV {#2}{11.5}{#3} #4}}
+      }
+  }
+\cs_new_protected:Npn \pc_sender:
+  {
+    \pc_sender_zip:
+    \put(26,-62){\makebox(0,0)[tr]
+      {\pc_address:nnnVV {12mm}{58mm}{8.4}\g_pc_sender_addr_tl \g_pc_sender_extra_tl}}
+    \put(11.6,-85){\makebox(0,0)[t]
+      {\pc_column:nnnV {32mm}{12}{b}\g_pc_sender_name_tl}}
+  }
+
+\NewDocumentCommand \postcardvertical { O{} m m m m m m }
+  {
+    \group_begin:
+      \keys_set:nn {postcard}{#1}
+      \postcard_page:nnn {100mm}{148mm}
+        {
+          \put(\postcardOffsetX,-\postcardOffsetY)
+            {
+              \setlength{\unitlength}{1mm}
+              \pc_recipient_zip:n {#2}
+              % 会社名がある場合は住所欄を狭め、建物名が複数列でも会社名と重ならないようにする。
+              \put(92,-23.5){\makebox(0,0)[tr]{\pc_address:nnnnn
+                {\tl_if_empty:NTF \l_pc_company_tl {22mm}{15mm}}
+                {98.5mm}{14}{#3}{#4}}}
+              \put(73.2,-26){\pc_label:nnnN {6mm}{89mm}{t}\l_pc_company_tl}
+              \put(66.7,-30){\pc_label:nnnN {6mm}{68mm}{b}\l_pc_department_tl}
+              \put(54.9,-23.5){\pc_label:nnnN {9mm}{16mm}{t}\l_pc_title_tl}
+              \put(54.9,-42){\makebox(0,0)[t]{\pc_name:nnn {#5}{#6}{#7}}}
+              \put(43.2,-42){\makebox(0,0)[t]{\pc_name:nVV
+                {}\l_pc_second_given_tl \l_pc_second_honor_tl}}
+              \pc_sender:
+            }
+        }
+    \group_end:
+  }
+\ExplSyntaxOff

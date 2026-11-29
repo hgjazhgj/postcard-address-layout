@@ -1,0 +1,40 @@
+\ProvidesPackage{\@currpath postcard-image}
+\RequirePackage{graphicx}
+\RequirePackage[inkscapelatex=false,inkscapearea=page,inkscapepath=basepath]{svg}
+
+\ExplSyntaxOn
+% 画像を指定した幅・高さの範囲に縦横比を保って収める。
+\cs_new_protected:Npn \postcard_image:nnn #1#2#3
+  {
+    \regex_extract_once:nnNTF { \A (.+) \. [sS][vV][gG] \Z } {#3} \l_tmpa_seq
+      { \includesvg[width=#1,height=#2,keepaspectratio]{\seq_item:Nn \l_tmpa_seq {2}} }
+      { \includegraphics[width=#1,height=#2,keepaspectratio]{#3} }
+  }
+\cs_generate_variant:Nn \postcard_image:nnn {nnV}
+
+\dim_new:N \l_pc_image_width_dim
+\dim_new:N \l_pc_image_height_dim
+\clist_new:N \l_pc_image_size_clist
+
+% [幅,高さ]（mm）を指定した場合も、そのページで実際に空いている範囲に収める。
+\cs_new_protected:Npn \postcard_image_fit:nnNN #1#2#3#4
+  {
+    \tl_if_blank:VF #3
+      {
+        \group_begin:
+          \dim_set:Nn \l_pc_image_width_dim {#1}
+          \dim_set:Nn \l_pc_image_height_dim {#2}
+          \tl_if_blank:VF #4
+            {
+              \clist_set:NV \l_pc_image_size_clist #4
+              \dim_set:Nn \l_pc_image_width_dim
+                {\dim_min:nn {\l_pc_image_width_dim}{\clist_item:Nn \l_pc_image_size_clist {1} mm}}
+              \dim_set:Nn \l_pc_image_height_dim
+                {\dim_min:nn {\l_pc_image_height_dim}{\clist_item:Nn \l_pc_image_size_clist {2} mm}}
+            }
+          \dim_compare:nNnT {\dim_min:nn {\l_pc_image_width_dim}{\l_pc_image_height_dim}} > {0pt}
+            {\postcard_image:nnV {\l_pc_image_width_dim}{\l_pc_image_height_dim} #3}
+        \group_end:
+      }
+  }
+\ExplSyntaxOff
