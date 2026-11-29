@@ -13,7 +13,7 @@ param(
     [string]$CsvPath = (Join-Path $PSScriptRoot 'address.csv'),
     [string]$FromText = '',
     [string]$FromImage,
-    [string]$Country = '',
+    [string]$Country,
     [string]$FromImageBox
 )
 $ErrorActionPreference = 'Stop'
@@ -54,15 +54,18 @@ try {
         if ($FromImageBox) { $fromCommand += "[$FromImageBox]" }
     }
 
-    $sender = ConvertTo-TexText $FromText
-    $countryText = ConvertTo-TexText ($Country -replace '\r\n?|\n', ' ')
+    $fromCommand += '{' + (ConvertTo-TexText $FromText) + '}'
+    if ($PSBoundParameters.ContainsKey('Country')) {
+        $countryText = ConvertTo-TexText ($Country -replace '\r\n?|\n', ' ')
+        $fromCommand += "[{$countryText}]"
+    }
     $columns = '氏','名','敬称','郵便番号','住所1','住所2'
     $cards = @(foreach ($row in (Import-Csv -LiteralPath $CsvPath -Encoding UTF8)) {
         $arguments = foreach ($column in $columns) { '{' + (ConvertTo-TexText $row.$column) + '}' }
         '\postcardinternational' + ($arguments -join '')
     })
     $source = @('\documentclass{article}', '\usepackage{postcard-international}',
-                "$fromCommand{$sender}", "\postcardcountry{$countryText}", '\begin{document}') + $cards + '\end{document}'
+                $fromCommand, '\begin{document}') + $cards + '\end{document}'
     [IO.File]::WriteAllLines((Join-Path $stage "$job.tex"), [string[]]$source, [Text.UTF8Encoding]::new($false))
 
     $oldCache, $oldVar, $oldInputs = $env:TEXMFCACHE, $env:TEXMFVAR, $env:TEXINPUTS

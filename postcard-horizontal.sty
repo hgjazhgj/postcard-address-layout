@@ -1,12 +1,12 @@
 \ProvidesPackage{\@currpath postcard-horizontal}
 % LuaLaTeX / UTF-8。プリアンブルで \usepackage{postcard-horizontal} を読み込む。
-% \postcardsender[画像ファイル][幅,高さ]{郵便番号}{住所1}{住所2}{氏名}（寸法は mm）
+% \postcardsender[画像ファイル][幅,高さ][top または right]{郵便番号}{住所1}{住所2}{氏名}（寸法は mm）
 % \postcardhorizontal[任意項目]{郵便番号}{住所1}{住所2}{氏}{名}{敬称}
 % 例：\postcardhorizontal{1919810}{東京都千代田区千代田1-1}{114棟514号室}{田所}{浩二}{様}
 % \PostcardBreak{} で改行を指定する。1 回の呼び出しで縦向きのはがき（100 × 148 mm）を 1 枚出力する。
 \RequirePackage{\@currpath postcard-domestic}
 \RequirePackage{\@currpath postcard-image}
-\RequirePackage{adjustbox}
+\RequirePackage{adjustbox,varwidth}
 
 \ExplSyntaxOn
 \keys_define:nn { horizontal-card }
@@ -25,23 +25,20 @@
 \box_new:N \l_hpc_image_box
 \box_new:N \l_hpc_source_image_box
 \dim_new:N \l_hpc_address_bottom_dim
-\dim_new:N \l_hpc_space_bottom_dim
+\dim_new:N \l_hpc_sender_top_dim
+\dim_new:N \l_hpc_sender_width_dim
+\dim_new:N \l_hpc_image_bottom_dim
+\dim_new:N \l_hpc_image_left_dim
 \dim_new:N \l_hpc_names_center_dim
 \dim_new:N \l_hpc_names_left_dim
 \seq_new:N \l_hpc_lines_seq
-\tl_new:N \l_hpc_text_tl
 
-% 住所は 1 行に組む。行幅を少し超えたときは縦横比を保って縮小し、長い住所は折り返す。
-% 連続する半角英数字は 32 字ごとに折り返しを許可する。折り返し位置にハイフンは加えない。
+% 行幅を少し超えた場合は縮小し、長い住所は通常の段落として組む。
 \cs_new_protected:Npn \hpc_line:n #1
   {
     \hbox_set:Nn \l_hpc_line_box {#1}
     \dim_compare:nNnTF {\box_wd:N \l_hpc_line_box} > {1.18\hsize}
-      {
-        \tl_set:Nn \l_hpc_text_tl {#1}
-        \regex_replace_all:nnN {([A-Za-z0-9]{32})}{\1\c{allowbreak}} \l_hpc_text_tl
-        \noindent \l_hpc_text_tl \par
-      }
+      {\noindent #1\par}
       {\noindent\adjustbox{max~width=\hsize}{\box_use:N \l_hpc_line_box}\par}
   }
 \cs_new_protected:Npn \hpc_field:nnn #1#2#3
@@ -87,33 +84,82 @@
       }
   }
 
-% 役職・氏名の上下に各 2 mm を残し、画像の実寸から宛名の中心を求める。
+% 差出人住所の最終行から氏名まで 0.8 mm 空ける。
+\cs_new_protected:Npn \hpc_sender_text:
+  {
+    \hpc_field:nnV {8.5}{11}\g_pc_sender_addr_tl
+    \hpc_field:nnV {8.5}{11}\g_pc_sender_extra_tl
+    \tl_if_blank:VF \g_pc_sender_name_tl
+      {
+        \bool_lazy_and:nnF
+          {\tl_if_empty_p:N \g_pc_sender_addr_tl}
+          {\tl_if_empty_p:N \g_pc_sender_extra_tl}
+          {\nointerlineskip \kern .8mm}
+        \hpc_field:nnV {11}{13}\g_pc_sender_name_tl
+      }
+  }
+
+% 右置きでは左右 6.5 mm を除く 87 mm を使い、文字と画像を 2 mm 離す。
+\cs_new_protected:Npn \hpc_right_sender:
+  {
+    \dim_set:Nn \l_hpc_image_bottom_dim {120mm}
+    \hbox_set:Nn \l_hpc_source_image_box
+      {\postcard_image_fit:nnNN {87mm}{120mm - \l_hpc_address_bottom_dim}
+         \g_pc_sender_image_tl \g_pc_sender_image_box_tl}
+    % 長い住所には 62 mm を確保する。小さい画像なら文字に最大 81 mm まで使える。
+    \dim_set:Nn \l_hpc_sender_width_dim
+      {\dim_min:nn {81mm}{\dim_max:nn {62mm}{85mm - \box_wd:N \l_hpc_source_image_box}}}
+    % 指定幅で折り返し、各行の自然幅を測って差出人欄に収める。
+    \hbox_set:Nn \l_hpc_sender_box
+      {\begin{varwidth}{\maxdimen}
+         {\hsize=\l_hpc_sender_width_dim \linewidth=\hsize \hfuzz=\maxdimen
+          \raggedright \hyphenpenalty=10000 \exhyphenpenalty=10000 \hpc_sender_text:}
+       \end{varwidth}}
+    % 折り返せない行は段落の箱から出ることがあるため、varwidth が測った自然幅を使う。
+    \box_set_wd:Nn \l_hpc_sender_box {\dim_max:nn {\box_wd:N \l_hpc_sender_box}{\@vwid@}}
+    \hbox_set:Nn \l_hpc_sender_box
+      {\adjustbox{max~totalsize={\l_hpc_sender_width_dim}{18mm}}{\box_use:N \l_hpc_sender_box}}
+    \dim_compare:nNnT {\box_wd:N \l_hpc_sender_box} > {0pt}
+      {\hbox_set:Nn \l_hpc_source_image_box
+         {\adjustbox{max~width=\dim_eval:n {85mm - \box_wd:N \l_hpc_sender_box}}
+            {\box_use:N \l_hpc_source_image_box}}}
+  }
+
+% 役職・氏名の上下に各 2 mm を残し、画像と差出人のうち上にある方までの中央に置く。
 \cs_new_protected:Npn \hpc_fit_middle:
   {
     \hbox_set:Nn \l_hpc_image_box
       {\adjustbox{max~totalheight=\dim_eval:n
-         {\l_hpc_space_bottom_dim - \l_hpc_address_bottom_dim
+         {\l_hpc_image_bottom_dim - \l_hpc_address_bottom_dim
           - \box_ht_plus_dp:N \l_hpc_names_box - 4mm}}
          {\box_use:N \l_hpc_source_image_box}}
     % 左の年賀表示は上端から 55.6 mm まで。表示と重なる画像はその下に収める。
-    \dim_compare:nNnT {\box_wd:N \l_hpc_image_box} > {3mm}
+    \dim_compare:nNnT {\box_wd:N \l_hpc_image_box} >
+      {\bool_if:NTF \g_pc_sender_image_right_bool {93.5mm - 31mm}{9.5mm - 6.5mm}}
       {
         \hbox_set:Nn \l_hpc_image_box
-          {\adjustbox{max~totalheight=\dim_eval:n {\l_hpc_space_bottom_dim - 57mm}}
+          {\adjustbox{max~totalheight=\dim_eval:n {\l_hpc_image_bottom_dim - 57mm}}
              {\box_use:N \l_hpc_image_box}}
       }
     \dim_set:Nn \l_hpc_names_center_dim
-      {(\l_hpc_address_bottom_dim + \l_hpc_space_bottom_dim - \box_ht_plus_dp:N \l_hpc_image_box) / 2}
+      {(\l_hpc_address_bottom_dim + \dim_min:nn {\l_hpc_sender_top_dim}
+         {\l_hpc_image_bottom_dim - \box_ht_plus_dp:N \l_hpc_image_box}) / 2}
   }
 
 \cs_new_protected:Npn \hpc_middle:
   {
     \dim_set:Nn \l_hpc_address_bottom_dim {29mm + \box_ht_plus_dp:N \l_hpc_address_box}
-    \dim_set:Nn \l_hpc_space_bottom_dim {120mm - \box_ht_plus_dp:N \l_hpc_sender_box}
-    \tl_if_blank:VF \g_pc_sender_image_tl {\dim_sub:Nn \l_hpc_space_bottom_dim {2mm}}
-    \hbox_set:Nn \l_hpc_source_image_box
-      {\postcard_image_fit:nnNN {81mm}{\l_hpc_space_bottom_dim - \l_hpc_address_bottom_dim}
-         \g_pc_sender_image_tl \g_pc_sender_image_box_tl}
+    \bool_if:NTF \g_pc_sender_image_right_bool
+      {\hpc_right_sender:}
+      {
+        \hbox_set:Nn \l_hpc_sender_box {\hpc_block:nnn {81mm}{18mm}{\hpc_sender_text:}}
+        \dim_set:Nn \l_hpc_image_bottom_dim {120mm - \box_ht_plus_dp:N \l_hpc_sender_box}
+        \tl_if_blank:VF \g_pc_sender_image_tl {\dim_sub:Nn \l_hpc_image_bottom_dim {2mm}}
+        \hbox_set:Nn \l_hpc_source_image_box
+          {\postcard_image_fit:nnNN {81mm}{\l_hpc_image_bottom_dim - \l_hpc_address_bottom_dim}
+             \g_pc_sender_image_tl \g_pc_sender_image_box_tl}
+      }
+    \dim_set:Nn \l_hpc_sender_top_dim {120mm - \box_ht_plus_dp:N \l_hpc_sender_box}
     \hpc_fit_middle:
     \dim_set:Nn \l_hpc_names_left_dim {53mm - \box_wd:N \l_hpc_names_box / 2}
     % 長い宛名が年賀表示にかかるときは右の列に寄せる。縮めた分は再び画像に使える。
@@ -128,7 +174,10 @@
           }
       }
     \put(\l_hpc_names_left_dim,-\l_hpc_names_center_dim){\makebox(0,0)[l]{\box_use:N \l_hpc_names_box}}
-    \put(6.5,-\l_hpc_space_bottom_dim){\makebox(0,0)[bl]{\box_use:N \l_hpc_image_box}}
+    \put(6.5,-120){\makebox(0,0)[bl]{\box_use:N \l_hpc_sender_box}}
+    \dim_set:Nn \l_hpc_image_left_dim
+      {\bool_if:NTF \g_pc_sender_image_right_bool {93.5mm - \box_wd:N \l_hpc_image_box}{6.5mm}}
+    \put(\l_hpc_image_left_dim,-\l_hpc_image_bottom_dim){\makebox(0,0)[bl]{\box_use:N \l_hpc_image_box}}
   }
 
 \NewDocumentCommand \postcardhorizontal { O{} m m m m m m }
@@ -163,18 +212,6 @@
                          {\kern 1mm}}
                        \box_use:N \l_hpc_names_box\cr}}
                 }
-              % 郵便番号枠の上に差出人を下ぞろえにし、住所と氏名の間を 0.8 mm にする。
-              \hbox_set:Nn \l_hpc_sender_box
-                {\hpc_block:nnn {81mm}{18mm}
-                   {\hpc_field:nnV {8.5}{11}\g_pc_sender_addr_tl
-                    \hpc_field:nnV {8.5}{11}\g_pc_sender_extra_tl
-                    \tl_if_blank:VF \g_pc_sender_name_tl
-                      {\bool_lazy_and:nnF
-                         {\tl_if_empty_p:N \g_pc_sender_addr_tl}
-                         {\tl_if_empty_p:N \g_pc_sender_extra_tl}
-                         {\nointerlineskip \kern .8mm}
-                       \hpc_field:nnV {11}{13}\g_pc_sender_name_tl}}}
-              \put(6.5,-120){\makebox(0,0)[bl]{\box_use:N \l_hpc_sender_box}}
               \hpc_middle:
               \pc_sender_zip:
             }

@@ -57,6 +57,8 @@ LuaLaTeX、LuaTeX-ja、原ノ味フォント（Harano Aji）、Fandol フォン�
 
 半角コンマ、ダブルクォート、改行を含む項目は、項目全体をダブルクォート（`"`）で囲みます。項目の中のダブルクォートは 2 個続けて `""` と書きます。
 
+国内・海外とも、連続する半角英数字はひと続きで印刷します。長さは入力時に検査しません。PDF を見て途中で分けたい場合は、CSV の引用符内で改行するか、TeX の住所に `\PostcardBreak{}` を入れてください。
+
 住所や氏名には、印刷したい文字をそのまま入力してください。番地は `1-1`、棟・部屋番号は `114棟514号室` のように書けます。地名や氏名の漢字も元の表記のまま記入します。CSV 内の `&`、`%`、`#` など、TeX で特別な意味を持つ文字はスクリプトが自動でエスケープします。
 
 縦書きでは、連続する半角英数字（A–Z、a–z、0–9）をひとまとまりの**縦中横**として左から右に組みます。`114棟514号室` では `114` と `514` がそれぞれ縦中横になります。宛先・差出人の住所に `1-1` と入力すると、ハイフンは全角の `－`（U+FF0D）になり、その前後に数字が 1 字ずつ入ります。各まとまりはその項目の文字サイズと自然な幅のまま、列の中央に配置されます。列幅を超えると左右にはみ出し、隣の文字に重なることがあります。横書きでは、入力した文字を左から右に組みます。
@@ -89,15 +91,22 @@ LuaLaTeX、LuaTeX-ja、原ノ味フォント（Harano Aji）、Fandol フォン�
 
 差出人はパッケージを読み込んだ後に `\postcardsender{郵便番号}{住所1}{住所2}{氏名}` と指定します。試し刷りで位置がずれた場合は、 `\setlength{\postcardOffsetX}{1mm}` や `\setlength{\postcardOffsetY}{1mm}` を指定して印刷位置を調整できます。正の値を指定すると、X は右へ、Y は下へ移動します。
 
-`\postcardsender[画像ファイル][幅,高さ]{郵便番号}{住所1}{住所2}{氏名}` で差出人の PNG または SVG を指定できます。2 組目の角括弧は任意です。幅と高さには mm 単位の正の数値を、単位を付けずに指定します。たとえば `[45,14]` なら最大で幅 45 mm、高さ 14 mm です。画像の縦横比を保ち、そのページの空きと指定寸法の両方に収まる大きさで印刷します。寸法を省くと、ページの空きに合わせます。縦書きでは画像と寸法の指定を無視します。後のページで画像を外すには、角括弧を省いて `\postcardsender` をもう一度指定してください。
+`\postcardsender[画像ファイル][幅,高さ][位置]{郵便番号}{住所1}{住所2}{氏名}` で、横書きの差出人欄に PNG または SVG を配置できます。位置は `top`（既定）または `right` です。幅と高さには mm 単位の正の数値を、単位を付けずに指定します。たとえば `[45,14]` は幅 45 mm、高さ 14 mm を上限とします。画像は縦横比を保ち、指定寸法とそのページの空きの両方に収まります。寸法を省いて右に置くときは、画像の後に `[][right]` と書きます。縦書きでは画像・寸法・位置の指定を無視します。後のページで画像を外すには、角括弧を省いて `\postcardsender` をもう一度指定してください。
 
-横書きの画像は差出人住所のすぐ上に左ぞろえで配置し、幅は 81 mm までです。宛先の住所・会社名・部署名の下から差出人住所の上までの空間に、役職・氏名・敬称と画像を収めます。役職と連名を含む宛名は、実際に印刷する画像の上に残った空間の中央に配置します。縦長の画像が左側の年賀表示にかかる場合は、その下に収まる高さまで縮めます。差出人住所の最終行と差出人氏名の間隔は 0.8 mm です。
+- `top` は差出人住所のすぐ上に画像を左ぞろえで配置します。幅は 81 mm までで、左側の年賀表示にかかる縦長の画像はその下に収めます。
+- `right` は差出人の住所・氏名の右に画像を配置します。画像に使える幅は、住所・氏名を組んだ後の右側の空き幅で決まります。長い行は必要に応じて折り返すか縮小します。
+
+宛先の役職・氏名・敬称（連名を含む）は、宛先住所・会社名・部署名の下端と、差出人の文字・画像の上端との間で上下中央に配置します。差出人住所の最終行と差出人氏名の間隔は 0.8 mm です。
 
 ```latex
+% 住所の上に、最大 45 × 14 mm で配置
 \postcardsender[doc/logo-example.png][45,14]{1919810}{東京都千代田区千代田1-1}{114棟514号室}{田所　浩二}
+
+% 住所・氏名の右に、空きに合わせて配置
+\postcardsender[doc/logo-example.png][][right]{1919810}{東京都千代田区千代田1-1}{114棟514号室}{田所　浩二}
 ```
 
-住所録から作る場合は、次のように `-SenderImage` で画像を、`-SenderImageBox` で任意の寸法を指定します。SVG を使うときは Inkscape の `inkscape` コマンドを PATH に追加してください。生成した TeX を再コンパイルするには、同時に出力される画像を同じディレクトリに置き、SVG の場合は LuaLaTeX に `-shell-escape` を付けます。
+住所録から作る場合は、`-SenderImage` で画像を、`-SenderImageBox` で任意の寸法を指定します。右に置くときは `-SenderImagePosition right` を加えてください。SVG を使うときは Inkscape の `inkscape` コマンドを PATH に追加してください。生成した TeX を再コンパイルするには、同時に出力される画像を同じディレクトリに置き、SVG の場合は LuaLaTeX に `-shell-escape` を付けます。
 
 ```powershell
 .\atena.ps1 -Layout horizontal -SenderImage .\doc\logo-example.png -SenderImageBox '45,14'
@@ -105,17 +114,19 @@ LuaLaTeX、LuaTeX-ja、原ノ味フォント（Harano Aji）、Fandol フォン�
 
 ## 海外宛ての年賀はがき
 
-[atena-international.ps1](atena-international.ps1) の `-Country` で、全ページに印刷する宛先の国名を指定します。次の例では、印刷見本と同じ `JAPAN` を指定し、`address.csv` から `postcard-international-print.tex` と `postcard-international-print.pdf` を生成します。
+[atena-international.ps1](atena-international.ps1) は `address.csv` から `postcard-international-print.tex` と `postcard-international-print.pdf` を生成します。宛先の国名は全ページ共通で、既定値は印刷見本と同じ `JAPAN` です。別の国へ送るときは `-Country 'CANADA'` のように指定します。
 
 ```powershell
-.\atena-international.ps1 -Country 'JAPAN'
+.\atena-international.ps1
 ```
 
 はがきの宛名面を縦向きから時計回りに 90° 回し、料額印面が右上、お年玉くじが左端に来る向きで印刷します。用紙は **横向きのはがき（148 × 100 mm）、倍率は 100%** です。赤い `POSTCARD` は上部中央、差出人は左上に配置します。左下の航空郵便ラベルと右下の宛先欄は下端をそろえ、宛先の行が増えると上に伸びます。用紙左端からくじ番号の赤い地紋までの距離を基準に、`POSTCARD` の上余白と、ラベル・宛先欄の下余白をともに 4.4 mm にしています。追加の切手は文字にかからない余白に貼ってください。[日本郵便「日本の年賀状を送ってみよう」](https://www.post.japanpost.jp/int/ems/greeting/situation/newyear.html)
 
 航空郵便ラベルは、30 × 11.1 mm の長方形に「BY AIR MAIL 航空」と「PAR AVION」を白文字で組んでいます。試し刷りで背景色を調整するには、[postcard-international.sty](postcard-international.sty) 冒頭の `\definecolor{airmailBlue}{HTML}{6FC7EB}` の末尾 6 桁を好みの RGB 値（`#` なし）に変更し、再コンパイルしてください。
 
-宛先の先頭には `To JAPAN` のように、`To` に続けて国名を赤い太字・下線付きで印刷します。国名を省略すると見出しは `To` だけになります。その下に、CSV の「氏・名・敬称」「郵便番号」「住所1」「住所2」が順に入ります。郵便番号は先頭のゼロも含めて入力どおりに印刷されます。
+宛先の先頭には `To JAPAN` のように、`To` に続けて国名を赤い太字・下線付きで印刷します。`-Country ''` と空文字列を指定すると、見出しは `To` だけになります。その下に、CSV の「氏・名・敬称」「郵便番号」「住所1」「住所2」が順に入ります。郵便番号は先頭のゼロも含めて入力どおりに印刷されます。
+
+氏と名の両方を指定すると、その間に半角スペースが 1 つ入ります。氏名を続けて印刷するには、「田所浩二」のように氏か名のどちらか一方にまとめて記入し、もう一方を空欄にします。
 
 差出人欄には、上から `FROM`、差出人の氏名・住所、`JAPAN`、ロゴの順に印刷されます。`-FromText` は入力した位置で改行し、`-FromImage` は `JAPAN` の下に置く PNG または SVG を指定します。`-FromImageBox '45,14'` を加えると、縦横比を保ったまま画像の幅を 45 mm、高さを 14 mm までにできます。いずれも省略できます。
 
@@ -128,14 +139,14 @@ Room 514, Bldg. 114
 1-1 Chiyoda, Chiyoda-ku
 Tokyo 191-9810
 '@
-.\atena-international.ps1 -CsvPath .\address-example.csv -Country 'JAPAN' -FromText $from -FromImage .\doc\logo-example.png
+.\atena-international.ps1 -CsvPath .\address-example.csv -FromText $from -FromImage .\doc\logo-example.png
 ```
 
 SVG を使うときは [Inkscape](https://inkscape.org/) をインストールし、PowerShell から `inkscape --version` を実行できるようにして、`-FromImage .\signature.svg` と指定します。テンプレートは `\includesvg` で SVG を読み込みます。スクリプトは SVG を指定したときだけ LuaLaTeX に `-shell-escape` を渡し、Inkscape が図形をベクターのまま PDF に変換します。PNG は LuaLaTeX が直接読み込みます。
 
-1 枚ずつ組む場合は `\usepackage{postcard-international}` で海外用パッケージを読み込み、`\postcardcountry{JAPAN}` のように宛先の国名を指定します。同じ文書で国名を変えるには、次の `\postcardinternational` の前に `\postcardcountry` をもう一度指定します。
+1 枚ずつ組む場合は、`\usepackage{postcard-international}` を読み込み、`\postcardfrom[画像ファイル][幅,高さ]{差出人の氏名・住所}[宛先の国名]` で差出人と宛先の国名を設定します。国名は本文の後の角括弧で指定します。たとえば `\postcardfrom{Koji Tadokoro}[CANADA]` なら見出しは `To CANADA`、`\postcardfrom{Koji Tadokoro}[]` なら `To` だけです。国名を省略した場合と `\postcardfrom` を一度も指定していない場合は `To JAPAN` になります。同じ文書内で国名を変えるには、次の宛先を組む前に `\postcardfrom` を差出人情報とともにもう一度指定してください。
 
-TeX で直接指定する場合は、`\postcardfrom[画像ファイル][幅,高さ]{差出人の氏名・住所}` の本文に `\\` または `\PostcardBreak{}` を入れて改行します。画像と寸法は省略できます。たとえば `\postcardfrom[doc/logo-example.png][45,14]{Koji Tadokoro}` は画像を最大 45 × 14 mm に収めます。ロゴだけを使う場合は `\postcardfrom[doc/logo-example.png]{}`、本文もロゴも省く場合は `\postcardfrom{}` とします。宛先 1 件につき `\postcardinternational{氏}{名}{敬称}{郵便番号}{住所1}{住所2}` を 1 回呼び出します。
+差出人の本文に `\\` または `\PostcardBreak{}` を入れると、その位置で改行します。画像と寸法は省略できます。たとえば `\postcardfrom[doc/logo-example.png][45,14]{Koji Tadokoro}` は画像を最大 45 × 14 mm に収めます。ロゴだけを使う場合は `\postcardfrom[doc/logo-example.png]{}`、本文もロゴも省く場合は `\postcardfrom{}` とします。宛先 1 件につき `\postcardinternational{氏}{名}{敬称}{郵便番号}{住所1}{住所2}` を 1 回呼び出します。
 
 生成した TeX を再コンパイルするときは、差出人画像のコピー（`postcard-international-print.svg` または `postcard-international-print.png`）を同じディレクトリに置いてください。SVG の変換結果は `postcard-international-print_svg-raw.pdf` に保存されます。SVG を編集した後は `lualatex -shell-escape postcard-international-print.tex`、PNG または画像なしの場合は `lualatex postcard-international-print.tex` でコンパイルできます。
 
@@ -154,10 +165,9 @@ TeX で直接指定する場合は、`\postcardfrom[画像ファイル][幅,高�
   Room 514, Bldg.\ 114\\
   1-1 Chiyoda, Chiyoda-ku\\
   Tokyo 191-9810}
-\postcardcountry{JAPAN}
 \begin{document}
 \postcardvertical{1919810}{東京都千代田区千代田1-1}{114棟514号室}{田所}{浩二}{様}
-\postcardinternational{Koji}{~Tadokoro}{}{191-9810}
+\postcardinternational{Koji}{Tadokoro}{}{191-9810}
   {Room 514, Bldg.\ 114}{1-1 Chiyoda, Chiyoda-ku, Tokyo}
 \postcardhorizontal{1919810}{東京都千代田区千代田1-1}{114棟514号室}{田所}{浩二}{様}
 \end{document}

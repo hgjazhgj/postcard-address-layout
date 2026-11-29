@@ -1,6 +1,6 @@
 \ProvidesPackage{\@currpath postcard-international}
-% 日本から海外宛ての年賀はがき。宛先の国名は \postcardcountry{国名} で指定する。
-% \postcardfrom[画像ファイル][幅,高さ]{氏名\\住所}（画像・寸法は省略可、単位は mm）。
+% 日本から海外宛ての年賀はがき。
+% \postcardfrom[画像ファイル][幅,高さ]{氏名\\住所}[宛先の国名]（寸法は mm、宛先の既定値は JAPAN）。
 % \postcardinternational{氏}{名}{敬称}{郵便番号}{住所1}{住所2} で1枚を出力。
 \RequirePackage{\@currpath postcard-common}
 \RequirePackage{\@currpath postcard-image}
@@ -15,15 +15,15 @@
 \tl_new:N \g_intcard_from_text_tl
 \tl_new:N \g_intcard_from_image_tl
 \tl_new:N \g_intcard_from_image_box_tl
-\NewDocumentCommand \postcardfrom { O{} O{} m }
+\tl_new:N \g_intcard_country_tl
+\NewDocumentCommand \postcardfrom { O{} O{} m O{JAPAN} }
   {
     \tl_gset:Nn \g_intcard_from_text_tl {#3}
     \tl_gset:Nn \g_intcard_from_image_tl {#1}
     \tl_gset:Nn \g_intcard_from_image_box_tl {#2}
+    \tl_gset:Nn \g_intcard_country_tl {#4}
   }
-\tl_new:N \g_intcard_country_tl
-\NewDocumentCommand \postcardcountry { m }
-  { \tl_gset:Nn \g_intcard_country_tl {#1} }
+\postcardfrom{}
 
 % 横置きの scan.png で、用紙の左端からお年玉くじの赤い地紋まで約 4.4 mm。
 \dim_const:Nn \c_intcard_edge_margin_dim {4.4mm}
@@ -98,24 +98,6 @@
       }
   }
 
-% 半角英数字は32字ごとに折り返し可能。幅の広い英字も欄内に収める。
-\cs_new_protected:Npn \intcard_word:n #1
-  {
-    \adjustbox{max~width=\linewidth}{#1}
-    \int_compare:nNnT {\tl_count:n {#1}} = {32} {\allowbreak}
-  }
-\tl_new:N \l_intcard_address_tl
-\cs_new_protected:Npn \intcard_address:n #1
-  {
-    \tl_if_blank:nF {#1}
-      {
-        \tl_set:Nn \l_intcard_address_tl {#1}
-        \regex_replace_all:nnN {([A-Za-z0-9]{1,32})}
-          {\c{intcard_word:n}\cB\{\1\cE\}} \l_intcard_address_tl
-        \noindent \l_intcard_address_tl \par
-      }
-  }
-
 \cs_new_protected:Npn \intcard_recipient:nnnnnn #1#2#3#4#5#6
   {
     \vbox
@@ -136,7 +118,10 @@
                   \tl_if_blank:nF {#1#2#3}
                     {
                       \hbox{\adjustbox{max~width=\hsize}
-                        {\fontsize{15bp}{18bp}\selectfont #1#2
+                        {\fontsize{15bp}{18bp}\selectfont
+                         \tl_if_blank:nF {#1}
+                           {\tl_trim_spaces:n {#1}\tl_if_blank:nF {#2}{\space}}
+                         \tl_trim_spaces:n {#2}
                          \tl_if_blank:nF {#3}{\hspace{.3em}#3}}}
                       \tl_if_blank:nF {#4#5#6}{\vskip 1.4mm}
                     }
@@ -146,8 +131,9 @@
                       \tl_if_blank:nF {#5#6}{\vskip 1mm}
                     }
                   \fontsize{11.2bp}{14.5bp}\selectfont
-                  \intcard_address:n {#5}
-                  \intcard_address:n {#6}
+                  \hyphenpenalty=10000\relax
+                  #5\par
+                  #6\par
                 }}}
           }
       }

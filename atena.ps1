@@ -9,14 +9,17 @@
     .\atena.ps1 -Layout horizontal -CsvPath .\address-example.csv -SenderPath .\sender-example.txt -TexOnly
 #>
 param(
-    [Parameter(Mandatory)][ValidateSet('vertical', 'horizontal')][string]$Layout,
+    [Parameter(Mandatory)][string]$Layout,
     [string]$CsvPath = (Join-Path $PSScriptRoot 'address.csv'),
     [switch]$TexOnly,
     [string]$SenderPath = (Join-Path $PSScriptRoot 'sender.txt'),
     [string]$SenderImage,
-    [string]$SenderImageBox
+    [string]$SenderImageBox,
+    [string]$SenderImagePosition
 )
 $ErrorActionPreference = 'Stop'
+
+$Layout = [IO.Path]::GetFileName($Layout).ToLowerInvariant()
 
 $texEscapes = @{
     '\' = '\textbackslash{}'; '{' = '\{'; '}' = '\}'; '%' = '\%'
@@ -70,7 +73,8 @@ if ($Layout -eq 'horizontal' -and $SenderImage) {
     $extension = [IO.Path]::GetExtension($SenderImage).ToLowerInvariant()
     $imageName = "$job$extension"
     $senderCommand += "[$imageName]"
-    if ($SenderImageBox) { $senderCommand += "[$SenderImageBox]" }
+    if ($SenderImageBox -or $SenderImagePosition) { $senderCommand += "[$SenderImageBox]" }
+    if ($SenderImagePosition) { $senderCommand += '[' + $SenderImagePosition.ToLowerInvariant() + ']' }
 }
 $senderCommand += '{' + (Get-PostalDigits $senderLines[0]) + '}'
 foreach ($i in 1..3) {

@@ -12,14 +12,17 @@
 \tl_new:N \g_pc_sender_name_tl
 \tl_new:N \g_pc_sender_image_tl
 \tl_new:N \g_pc_sender_image_box_tl
-\NewDocumentCommand \postcardsender { O{} O{} m m m m }
+\bool_new:N \g_pc_sender_image_right_bool
+\NewDocumentCommand \postcardsender { O{} O{} O{top} m m m m }
   {
     \tl_gset:Nn \g_pc_sender_image_tl     {#1}
     \tl_gset:Nn \g_pc_sender_image_box_tl {#2}
-    \tl_gset:Nn \g_pc_sender_zip_tl       {#3}
-    \tl_gset:Nn \g_pc_sender_addr_tl      {#4}
-    \tl_gset:Nn \g_pc_sender_extra_tl     {#5}
-    \tl_gset:Nn \g_pc_sender_name_tl      {#6}
+    \bool_gset:Nn \g_pc_sender_image_right_bool
+      {\str_if_eq_p:nn {#3}{right} && !\tl_if_blank_p:n {#1}}
+    \tl_gset:Nn \g_pc_sender_zip_tl       {#4}
+    \tl_gset:Nn \g_pc_sender_addr_tl      {#5}
+    \tl_gset:Nn \g_pc_sender_extra_tl     {#6}
+    \tl_gset:Nn \g_pc_sender_name_tl      {#7}
   }
 
 % scan.png を 100 × 148 mm に合わせて測った各枠の中心（左上原点、単位 mm）。
